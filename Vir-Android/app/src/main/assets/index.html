@@ -179,6 +179,7 @@ header::after{content:"";position:absolute;inset:auto -10% -60px -10%;height:120
 </style>
 <p class="sample" id="sampleNote" hidden>کارهای فهرست، نمونه‌اند؛ می‌توانید آن‌ها را حذف کنید.</p>
 <ul class="list" id="list"></ul>
+<footer class="credit">طراحی: <b>محسن رحیم‌بیگی</b> · ویر نسخهٔ ۱٫۱</footer>
 </main>
 
 <style>
@@ -188,6 +189,12 @@ header::after{content:"";position:absolute;inset:auto -10% -60px -10%;height:120
 @keyframes up{from{transform:translateY(30px);opacity:0}}
 .panel h2{margin:0 0 12px;font-size:20px}
 .hint{font-size:13px;color:var(--mute);margin:2px 0 0}
+.tonerow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.vol{min-height:36px!important;padding:0!important;border:0!important;background:none!important;accent-color:var(--coral)}
+.credit{text-align:center;font-size:14px;color:var(--mute);padding:6px 0 30px}
+.credit b{color:var(--coral);font-weight:800}
+.panel .credit{padding:12px 0 0;font-size:13px}
+.panel{max-height:92vh;overflow-y:auto}
 </style>
 <div class="sheet" id="setSheet" hidden>
   <div class="panel" role="dialog" aria-labelledby="setT">
@@ -201,11 +208,19 @@ header::after{content:"";position:absolute;inset:auto -10% -60px -10%;height:120
         <option value="15">۱۵ دقیقه قبل</option><option value="30">۳۰ دقیقه قبل</option><option value="60">یک ساعت قبل</option>
       </select>
       <label class="sw"><input type="checkbox" id="sound">صدای زنگ هشدار</label>
+      <span class="lbl">صدای زنگ</span>
+      <div class="tonerow"><select id="tone">
+        <option value="classic">زنگ کلاسیک</option><option value="soft">ملودی آرام</option><option value="digital">بیپ دیجیتال</option>
+        <option value="chime">زنگوله</option><option value="strong">آلارم قوی</option><option value="system">زنگ‌های خود گوشی…</option>
+      </select><button type="button" class="btn ghost" id="tonePrev" aria-label="پخش آزمایشی"><svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>پخش</button></div>
+      <span class="lbl">بلندی صدا: <b id="volV">۸۰ درصد</b></span>
+      <input type="range" id="vol" min="5" max="100" step="5" class="vol">
       <label class="sw"><input type="checkbox" id="vib">لرزش گوشی</label>
       <label class="sw"><input type="checkbox" id="autoSms">هنگام هشدار، پیامک خودکار به شمارهٔ من برود (در اپ اندروید)</label>
       <button class="btn ghost" type="button" id="notifBtn">اجازهٔ اعلان و پیامک</button>
       <p class="hint">در اپ اندروید، پیامک مستقیم از سیم‌کارت گوشی به شمارهٔ شما فرستاده می‌شود و هشدار حتی با بسته بودن اپ هم می‌آید. در مرورگر، برنامهٔ پیامک با متن آماده باز می‌شود. هزینهٔ پیامک طبق تعرفهٔ اپراتور شماست.</p>
       <div class="acts"><button class="btn main" type="submit">ذخیره</button><button class="btn ghost" type="button" id="closeSet">بستن</button></div>
+      <p class="credit">طراحی: <b>محسن رحیم‌بیگی</b></p>
     </form>
   </div>
 </div>
@@ -252,11 +267,11 @@ const localTime=d=>`${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const toFaDigits=s=>s.replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]);
 const toEnDigits=s=>String(s).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
 
-let S={tasks:[],set:{phone:'',lead:0,sound:true,vib:true,autoSms:true},sample:false};
+let S={tasks:[],set:{phone:'',lead:0,sound:true,vib:true,autoSms:true,tone:'classic',vol:80},sample:false};
 try{const raw=localStorage.getItem('vir.v1')||localStorage.getItem('yadban.v1');if(raw)S=Object.assign(S,JSON.parse(raw))}catch(e){}
 const NA=window.Android||null;
 const save=()=>{try{localStorage.setItem('vir.v1',JSON.stringify(S))}catch(e){}syncNative()};
-function syncNative(){if(!NA||!ready)return;try{const lead=(+S.set.lead||0)*6e4,ph=toEnDigits(S.set.phone||'').replace(/[^\d+]/g,'');
+function syncNative(){if(!NA||!ready)return;try{NA.setSound(S.set.tone||'classic',S.set.vol??80,S.set.sound!==false)}catch(e){}try{const lead=(+S.set.lead||0)*6e4,ph=toEnDigits(S.set.phone||'').replace(/[^\d+]/g,'');
   NA.syncAll(JSON.stringify(S.tasks.filter(t=>!t.done&&t.due-lead>Date.now()).map(t=>({id:t.id,at:t.due-lead,title:t.title,body:PR[t.p][0]+' · '+jTime(new Date(t.due))+(t.note?' · '+t.note:''),sms:smsText(t),phone:ph,auto:S.set.autoSms!==false&&!!ph}))))}catch(e){}}
 if(!S.tasks.length&&!S.seeded){
   const n=new Date(),mk=(h,t,p,note)=>({id:Math.random().toString(36).slice(2),title:t,note,due:new Date(n.getTime()+h*36e5).getTime(),p,done:false,alerted:false,created:Date.now()});
@@ -322,9 +337,18 @@ function toast(msg,btn,fn){$('#toastT').textContent=msg;const b=$('#toastB');b.h
 
 function unlockAudio(){if(!audioCtx){try{audioCtx=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(audioCtx&&audioCtx.state==='suspended')audioCtx.resume().catch(()=>{})}
 document.addEventListener('pointerdown',unlockAudio,{once:false,passive:true});
-let ringT;
-function ring(){if(!S.set.sound||!audioCtx)return;const play=()=>{[0,.18,.36].forEach((o,i)=>{const os=audioCtx.createOscillator(),g=audioCtx.createGain();os.type='sine';os.frequency.value=[880,1175,1568][i];g.gain.setValueAtTime(.0001,audioCtx.currentTime+o);g.gain.exponentialRampToValueAtTime(.35,audioCtx.currentTime+o+.02);g.gain.exponentialRampToValueAtTime(.0001,audioCtx.currentTime+o+.3);os.connect(g).connect(audioCtx.destination);os.start(audioCtx.currentTime+o);os.stop(audioCtx.currentTime+o+.32)})};
-  try{play();clearInterval(ringT);let n=0;ringT=setInterval(()=>{if(++n>8||$('#alarm').hidden){clearInterval(ringT);return}play()},2000)}catch(e){}}
+const TONES={classic:'زنگ کلاسیک',soft:'ملودی آرام',digital:'بیپ دیجیتال',chime:'زنگوله',strong:'آلارم قوی',system:'زنگ گوشی'};
+function beep(f,st,len,type,gain,dest){const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=type;o.frequency.setValueAtTime(f,st);g.gain.setValueAtTime(.0001,st);g.gain.exponentialRampToValueAtTime(Math.max(gain,.0002),st+.015);g.gain.exponentialRampToValueAtTime(.0001,st+len);o.connect(g).connect(dest);o.start(st);o.stop(st+len+.03)}
+function pattern(id,t0,v,dest){
+  if(id==='soft'){[523,659,784,1047,784,659].forEach((f,i)=>beep(f,t0+i*.32,.9,'sine',.3*v,dest));return 2.4}
+  if(id==='digital'){for(let i=0;i<4;i++)beep(2000,t0+i*.14,.08,'square',.12*v,dest);return 1}
+  if(id==='chime'){[[1568,0],[1319,.25],[1047,.5],[1319,.75]].forEach(([f,d])=>{beep(f,t0+d,1.4,'sine',.28*v,dest);beep(f*2.76,t0+d,.6,'sine',.08*v,dest)});return 2}
+  if(id==='strong'){const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='sawtooth';o.frequency.setValueAtTime(600,t0);o.frequency.linearRampToValueAtTime(1200,t0+.5);o.frequency.linearRampToValueAtTime(600,t0+1);g.gain.setValueAtTime(.14*v,t0);g.gain.setValueAtTime(.0001,t0+.98);o.connect(g).connect(dest);o.start(t0);o.stop(t0+1);return 1}
+  [880,1175,1568].forEach((f,i)=>beep(f,t0+i*.18,.3,'sine',.35*v,dest));return 2}
+let toneOut=null;
+function stopTone(){if(toneOut){try{toneOut.disconnect()}catch(e){}toneOut=null}}
+function playTone(id,vol,secs){stopTone();unlockAudio();if(!audioCtx)return;try{const v=Math.max(.03,(+vol||80)/100);toneOut=audioCtx.createGain();toneOut.connect(audioCtx.destination);let t=audioCtx.currentTime+.05;const end=t+secs;while(t<end)t+=pattern(id==='system'?'classic':id,t,v,toneOut)}catch(e){}}
+function ring(){if(!S.set.sound||NA)return;playTone(S.set.tone||'classic',S.set.vol??80,20)}
 
 function fire(t){
   current=t;t.alerted=true;save();
@@ -334,7 +358,7 @@ function fire(t){
   try{if('Notification' in window&&Notification.permission==='granted')new Notification('ویر: '+t.title,{body:PR[t.p][0]+' · '+jTime(new Date(t.due)),tag:t.id})}catch(e){}
   try{document.title='🔔 '+t.title}catch(e){}
 }
-const closeAlarm=()=>{$('#alarm').hidden=true;clearInterval(ringT);document.title='ویر؛ یادآور کارها';render();check()};
+const closeAlarm=()=>{$('#alarm').hidden=true;stopTone();document.title='ویر؛ یادآور کارها';render();check()};
 function check(){if(!$('#alarm').hidden)return;const lead=(+S.set.lead||0)*6e4,now=Date.now();const t=S.tasks.filter(t=>!t.done&&!t.alerted&&t.due-lead<=now).sort((a,b)=>a.p-b.p||a.due-b.due)[0];if(t)fire(t)}
 
 const tick=()=>{const d=new Date();$('#clock').textContent='امروز '+jDate(d)+' · '+jTime(d)};
@@ -363,13 +387,19 @@ $('#list').addEventListener('click',e=>{const b=e.target.closest('button[data-a]
   if(a==='del'){const i=S.tasks.indexOf(t);S.tasks.splice(i,1);if(S.sample&&!S.tasks.length)S.sample=false;save();render();toast('حذف شد','برگرداندن',()=>{S.tasks.splice(i,0,t);save();render()})}
 });
 
-function openSet(){$('#phone').value=S.set.phone||'';$('#lead').value=S.set.lead||0;$('#sound').checked=!!S.set.sound;$('#vib').checked=!!S.set.vib;$('#autoSms').checked=S.set.autoSms!==false;$('#setSheet').hidden=false;$('#phone').focus()}
+function openSet(){$('#phone').value=S.set.phone||'';$('#lead').value=S.set.lead||0;$('#sound').checked=!!S.set.sound;$('#vib').checked=!!S.set.vib;$('#autoSms').checked=S.set.autoSms!==false;$('#tone').value=S.set.tone||'classic';$('#vol').value=S.set.vol??80;$('#volV').textContent=fa($('#vol').value)+' درصد';sysOpt();$('#setSheet').hidden=false;$('#phone').focus()}
 $('#openSet').addEventListener('click',openSet);
-$('#closeSet').addEventListener('click',()=>$('#setSheet').hidden=true);
+$('#closeSet').addEventListener('click',()=>{$('#setSheet').hidden=true;stopTone()});
+let sysTitle='';try{if(NA)sysTitle=NA.toneTitle()||''}catch(e){}
+function sysOpt(){const o=$('#tone option[value=system]');if(!NA){o.hidden=true;o.disabled=true}else o.textContent=sysTitle?'زنگ گوشی: '+sysTitle:'زنگ‌های خود گوشی…'}
+window.onTonePicked=title=>{sysTitle=title||'';sysOpt();$('#tone').value='system';toast('زنگ انتخاب شد: '+(title||''))};
+$('#tone').addEventListener('change',()=>{if($('#tone').value==='system'&&NA){try{NA.pickTone()}catch(e){}}});
+$('#vol').addEventListener('input',()=>{$('#volV').textContent=fa($('#vol').value)+' درصد'});
+$('#tonePrev').addEventListener('click',()=>{const id=$('#tone').value,v=+$('#vol').value;if(NA){try{NA.previewTone(id,v)}catch(e){}}else playTone(id,v,4)});
 $('#setSheet').addEventListener('click',e=>{if(e.target.id==='setSheet')$('#setSheet').hidden=true});
 $('#setForm').addEventListener('submit',e=>{e.preventDefault();const ph=toEnDigits($('#phone').value).replace(/[^\d+]/g,'');
   if(ph&&!/^(\+98|0098|0)?9\d{9}$/.test(ph)){toast('شمارهٔ موبایل درست نیست؛ مثل ۰۹۱۲۳۴۵۶۷۸۹');return}
-  S.set={phone:ph,lead:+$('#lead').value,sound:$('#sound').checked,vib:$('#vib').checked,autoSms:$('#autoSms').checked};
+  S.set={phone:ph,lead:+$('#lead').value,sound:$('#sound').checked,vib:$('#vib').checked,autoSms:$('#autoSms').checked,tone:$('#tone').value,vol:+$('#vol').value};if(NA)try{NA.setSound(S.set.tone,S.set.vol,S.set.sound)}catch(e){}stopTone();
   S.tasks.forEach(t=>{if(!t.done&&t.due-(S.set.lead*6e4)>Date.now())t.alerted=false});save();$('#setSheet').hidden=true;$('#smsNow').checked=!!ph;toast('تنظیمات ذخیره شد')});
 $('#notifBtn').addEventListener('click',async()=>{if(NA){try{NA.requestPerms()}catch(e){}toast('اجازه‌های اعلان و پیامک را تأیید کنید');return}try{if(!('Notification' in window))throw 0;const r=await Notification.requestPermission();toast(r==='granted'?'اعلان‌ها فعال شد':'مرورگر اجازهٔ اعلان نداد؛ هشدار داخل برنامه کار می‌کند')}catch(e){toast('این مرورگر اعلان را پشتیبانی نمی‌کند؛ هشدار داخل برنامه کار می‌کند')}});
 
