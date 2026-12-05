@@ -20,7 +20,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 public class Alarms {
-    static final String CH = "vir_alarm";
+    static final String CH = "vir_alarm2";
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("vir", Context.MODE_PRIVATE); }
 
@@ -68,9 +68,8 @@ public class Alarms {
         ch.setDescription("یادآوری کارهای ثبت‌شده در ویر");
         ch.enableVibration(true);
         ch.setVibrationPattern(new long[]{0, 500, 250, 500, 250, 800});
-        Uri snd = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
-        if (snd == null) snd = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
-        ch.setSound(snd, new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+        ch.setSound(null, null);
+        try { nm.deleteNotificationChannel("vir_alarm"); } catch (Exception e) { }
         nm.createNotificationChannel(ch);
     }
 
@@ -100,10 +99,12 @@ public class Alarms {
               .setContentText(o.optString("body")).setStyle(new Notification.BigTextStyle().bigText(o.optString("body")))
               .setContentIntent(cpi).setAutoCancel(true).setColor(0xFFE0322A)
               .setCategory(Notification.CATEGORY_ALARM).setPriority(Notification.PRIORITY_MAX)
-              .setDefaults(Notification.DEFAULT_ALL);
+              .setDefaults(Notification.DEFAULT_VIBRATE | Notification.DEFAULT_LIGHTS);
             NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
             nm.notify(id.hashCode(), nb.build());
             if (o.optBoolean("auto")) sendSms(c, o.optString("phone"), o.optString("sms"));
+            SharedPreferences sp = prefs(c);
+            if (sp.getBoolean("soundOn", true)) Tones.play(c, sp.getString("tone", "classic"), sp.getInt("vol", 80), 25);
         } catch (Exception e) { }
     }
 }
