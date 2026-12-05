@@ -14,6 +14,9 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.media.RingtoneManager;
+import android.media.Ringtone;
+import org.json.JSONObject;
 
 public class MainActivity extends Activity {
     WebView web;
@@ -55,6 +58,24 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        Tones.stop();
+    }
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != 42 || res != RESULT_OK || data == null) return;
+        Uri u = data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI);
+        if (u == null) return;
+        String title = "";
+        try { Ringtone r = RingtoneManager.getRingtone(this, u); if (r != null) title = r.getTitle(this); } catch (Exception e) { }
+        Tones.prefs(this).edit().putString("toneUri", u.toString()).putString("toneTitle", title).putString("tone", "system").apply();
+        web.evaluateJavascript("window.onTonePicked&&onTonePicked(" + JSONObject.quote(title) + ")", null);
+    }
+
+    @Override
     public void onBackPressed() {
         if (web != null && web.canGoBack()) web.goBack(); else super.onBackPressed();
     }
@@ -78,6 +99,37 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void syncAll(String json) {
             Alarms.syncAll(MainActivity.this, json);
+        }
+
+        @JavascriptInterface
+        public void setSound(String id, int vol, boolean on) {
+            Tones.prefs(MainActivity.this).edit().putString("tone", id).putInt("vol", vol).putBoolean("soundOn", on).apply();
+        }
+
+        @JavascriptInterface
+        public void previewTone(String id, int vol) {
+            Tones.playAsync(getApplicationContext(), id, vol, 4);
+        }
+
+        @JavascriptInterface
+        public String toneTitle() {
+            return Tones.prefs(MainActivity.this).getString("toneTitle", "");
+        }
+
+        @JavascriptInterface
+        public void pickTone() {
+            runOnUiThread(new Runnable() { public void run() {
+                try {
+                    Intent i = new Intent(RingtoneManager.ACTION_RINGTONE_PICKER);
+                    i.putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM | RingtoneManager.TYPE_RINGTONE);
+                    i.putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "صدای زنگ ویر");
+                    i.putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false);
+                    i.putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true);
+                    String cur = Tones.prefs(MainActivity.this).getString("toneUri", null);
+                    if (cur != null) i.putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, Uri.parse(cur));
+                    startActivityForResult(i, 42);
+                } catch (Exception e) { }
+            } });
         }
 
         @JavascriptInterface
